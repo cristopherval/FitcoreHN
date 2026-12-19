@@ -1074,14 +1074,21 @@ const Admin = (() => {
      Las fotos nuevas se encuadran solas al subirlas; esto pone al día las
      que se subieron antes. Cada foto encuadrada es un archivo NUEVO: la
      original sigue en la nube, solo deja de usarse. Antes de empezar se
-     descarga un respaldo con la foto que tenía cada producto. */
-  const descargarRespaldoFotos = () => {
+     guarda un respaldo con la foto que tenía cada producto.
+
+     El respaldo NO se descarga: en el iPhone, Safari abría el archivo en la
+     misma pestaña en vez de bajarlo, salía del panel y el proceso moría sin
+     encuadrar nada. Se guarda en el bucket (carpeta respaldos/) y en este
+     navegador, sin salir de la página. */
+  const guardarRespaldoFotos = async () => {
     const datos = productos.map(p => ({ id: p.id, nombre: p.nombre, imagen_url: p.imagen_url }));
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([JSON.stringify(datos, null, 2)], { type: "application/json" }));
-    a.download = `respaldo-fotos-${new Date().toISOString().slice(0, 10)}.json`;
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    const texto = JSON.stringify(datos, null, 2);
+    const nombre = `respaldo-fotos-${new Date().toISOString().replace(/[:.]/g, "-")}.json`;
+    try { localStorage.setItem("fitcore_" + nombre, texto); } catch (e) { /* sin espacio: sigue la nube */ }
+    const { error } = await sb.storage.from(SUPABASE_BUCKET).upload(`respaldos/${nombre}`,
+      new Blob([texto], { type: "application/json" }), { upsert: false, contentType: "application/json" });
+    if (error) console.warn("El respaldo no se pudo subir a la nube:", error.message);
+    return !error;
   };
 
   const encuadrarTodas = async () => {
@@ -1091,14 +1098,15 @@ const Admin = (() => {
 
     const ok = await Confirm.show("Encuadrar fotos",
       `Se van a encuadrar ${pendientes.length} foto${pendientes.length !== 1 ? "s" : ""} para que todos los productos se vean del mismo tamaño. ` +
-      "Primero se descarga un archivo de respaldo con las fotos actuales. Las que tengan fondo de color (banners, promociones) no se tocan.",
+      "Antes se guarda un respaldo con las fotos actuales. Las que tengan fondo de color (banners, promociones) no se tocan. " +
+      "Deja esta pantalla abierta hasta que termine.",
       "Encuadrar");
     if (!ok) return;
 
-    descargarRespaldoFotos();
-
     const btn = document.getElementById("btn-encuadrar");
     btn.disabled = true;
+    btn.textContent = "Guardando respaldo…";
+    const respaldoEnNube = await guardarRespaldoFotos();
     const saltadas = [], fallidas = [];
     let hechas = 0;
 
@@ -1146,6 +1154,7 @@ const Admin = (() => {
     await cargarDatos();
 
     let msg = `${hechas} foto${hechas !== 1 ? "s" : ""} encuadrada${hechas !== 1 ? "s" : ""}.`;
+    if (!respaldoEnNube) msg += " (El respaldo quedó solo en este navegador.)";
     if (saltadas.length) msg += ` Sin tocar (fondo de color): ${saltadas.join(", ")}.`;
     if (fallidas.length) {
       const porque = [...motivos].map(([m, n]) => `${n} ${m}`).join(" · ");
@@ -1180,7 +1189,14 @@ const Admin = (() => {
     initControlesTabla();
     initArrastre();
     document.getElementById("btn-add").addEventListener("click", () => abrirForm(null));
-    document.getElementById("btn-encuadrar")?.addEventListener("click", encuadrarTodas);
+    // Cualquier error que se escape se muestra en pantalla: en el teléfono
+    // no hay consola donde verlo.
+    document.getElementById("btn-encuadrar")?.addEventListener("click", () =>
+      encuadrarTodas().catch(e => {
+        const b = document.getElementById("btn-encuadrar");
+        b.disabled = false; b.textContent = "Encuadrar fotos";
+        Confirm.show("No se pudo encuadrar", String((e && e.message) || e), "Entendido");
+      }));
     document.getElementById("btn-add-cat").addEventListener("click", () => abrirFormCat(null));
     document.getElementById("btn-add-marca").addEventListener("click", () => abrirFormMarca(null));
     document.getElementById("btn-logout").addEventListener("click", logout);

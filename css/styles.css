@@ -266,7 +266,11 @@ h1, h2, h3, h4 { font-family: var(--ff-display); font-weight: 700; line-height: 
 .card__cat { font-size: .72rem; text-transform: uppercase; letter-spacing: 1.5px; color: var(--accent); margin-bottom: 6px; }
 .card__title { font-size: 1.08rem; line-height: 1.15; margin-bottom: 8px; }
 .card__desc { font-size: .85rem; color: var(--text-dim); margin-bottom: 16px; flex: 1; }
-.card__footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+/* margin-top:auto ancla precio y botón al fondo de la tarjeta: así el botón
+   queda a la misma altura en toda la fila aunque un nombre ocupe más líneas.
+   En escritorio ya lo empujaba la descripción (flex:1), pero en celular la
+   descripción se oculta y sin esto el botón subía y bajaba. */
+.card__footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: auto; }
 .card__prices { display: flex; flex-direction: column; }
 .card__price { font-family: var(--ff-display); font-size: 1.35rem; color: var(--text); }
 .card__price--old { font-size: .82rem; color: var(--text-dim); text-decoration: line-through; }

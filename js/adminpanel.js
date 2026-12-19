@@ -1070,102 +1070,6 @@ const Admin = (() => {
     });
   };
 
-  /* ---------- Encuadrar las fotos que ya están en la tienda ----------
-     Las fotos nuevas se encuadran solas al subirlas; esto pone al día las
-     que se subieron antes. Cada foto encuadrada es un archivo NUEVO: la
-     original sigue en la nube, solo deja de usarse. Antes de empezar se
-     guarda un respaldo con la foto que tenía cada producto.
-
-     El respaldo NO se descarga: en el iPhone, Safari abría el archivo en la
-     misma pestaña en vez de bajarlo, salía del panel y el proceso moría sin
-     encuadrar nada. Se guarda en el bucket (carpeta respaldos/) y en este
-     navegador, sin salir de la página. */
-  const guardarRespaldoFotos = async () => {
-    const datos = productos.map(p => ({ id: p.id, nombre: p.nombre, imagen_url: p.imagen_url }));
-    const texto = JSON.stringify(datos, null, 2);
-    const nombre = `respaldo-fotos-${new Date().toISOString().replace(/[:.]/g, "-")}.json`;
-    try { localStorage.setItem("fitcore_" + nombre, texto); } catch (e) { /* sin espacio: sigue la nube */ }
-    const { error } = await sb.storage.from(SUPABASE_BUCKET).upload(`respaldos/${nombre}`,
-      new Blob([texto], { type: "application/json" }), { upsert: false, contentType: "application/json" });
-    if (error) console.warn("El respaldo no se pudo subir a la nube:", error.message);
-    return !error;
-  };
-
-  const encuadrarTodas = async () => {
-    if (typeof Encuadre === "undefined") { toast("Falta cargar js/encuadre.js."); return; }
-    const pendientes = productos.filter(p => p.imagen_url && !Encuadre.yaEncuadrada(p.imagen_url));
-    if (!pendientes.length) { toast("Todas las fotos ya están encuadradas."); return; }
-
-    const ok = await Confirm.show("Encuadrar fotos",
-      `Se van a encuadrar ${pendientes.length} foto${pendientes.length !== 1 ? "s" : ""} para que todos los productos se vean del mismo tamaño. ` +
-      "Antes se guarda un respaldo con las fotos actuales. Las que tengan fondo de color (banners, promociones) no se tocan. " +
-      "Deja esta pantalla abierta hasta que termine.",
-      "Encuadrar");
-    if (!ok) return;
-
-    const btn = document.getElementById("btn-encuadrar");
-    btn.disabled = true;
-    btn.textContent = "Guardando respaldo…";
-    const respaldoEnNube = await guardarRespaldoFotos();
-    const saltadas = [], fallidas = [];
-    let hechas = 0;
-
-    // Cada falla guarda en qué paso fue y por qué: sin eso, un "falló" a
-    // secas no dice si es la foto, el almacenamiento o la base.
-    const motivos = new Map();   // mensaje -> cuántas veces
-    let paso = "";
-
-    for (const [i, p] of pendientes.entries()) {
-      btn.textContent = `Encuadrando ${i + 1} de ${pendientes.length}…`;
-      try {
-        paso = "leer la foto";
-        const blob = await Encuadre.desdeUrl(p.imagen_url);
-        if (!blob) { saltadas.push(p.nombre); continue; }
-
-        paso = "subir la foto nueva";
-        const ruta = `${Date.now()}-${Encuadre.PREFIJO}${slugify(p.nombre) || "producto"}.jpg`;
-        const up = await sb.storage.from(SUPABASE_BUCKET)
-          .upload(ruta, blob, { cacheControl: "3600", upsert: false, contentType: "image/jpeg" });
-        if (up.error) throw up.error;
-        const nueva = sb.storage.from(SUPABASE_BUCKET).getPublicUrl(ruta).data.publicUrl;
-
-        paso = "guardar el producto";
-        // .select() devuelve la fila cambiada: si la base no deja editar,
-        // responde sin error pero sin filas, y eso también es una falla.
-        const { data: cambiado, error } = await sb.from("productos")
-          .update({ imagen_url: nueva }).eq("id", p.id).select("id");
-        if (error) throw error;
-        if (!cambiado || !cambiado.length) throw new Error("la base no dejó cambiar el producto");
-        // Si la foto vieja también estaba en su galería, se cambia ahí: si
-        // no, la ficha mostraría la nueva y además la vieja como extra.
-        await sb.from("producto_imagenes").update({ url: nueva })
-          .eq("producto_id", p.id).eq("url", p.imagen_url);
-        hechas++;
-      } catch (e) {
-        console.error("No se pudo encuadrar", p.nombre, paso, e);
-        fallidas.push(p.nombre);
-        const m = `al ${paso}: ${(e && e.message) || e}`;
-        motivos.set(m, (motivos.get(m) || 0) + 1);
-      }
-    }
-
-    btn.disabled = false;
-    btn.textContent = "Encuadrar fotos";
-    await cargarDatos();
-
-    let msg = `${hechas} foto${hechas !== 1 ? "s" : ""} encuadrada${hechas !== 1 ? "s" : ""}.`;
-    if (!respaldoEnNube) msg += " (El respaldo quedó solo en este navegador.)";
-    if (saltadas.length) msg += ` Sin tocar (fondo de color): ${saltadas.join(", ")}.`;
-    if (fallidas.length) {
-      const porque = [...motivos].map(([m, n]) => `${n} ${m}`).join(" · ");
-      msg += ` Fallaron ${fallidas.length}: ${fallidas.slice(0, 5).join(", ")}` +
-        `${fallidas.length > 5 ? "…" : ""}. Motivo: ${porque}`;
-    }
-    // Con varios nombres el aviso corto no alcanza a leerse: va en un modal.
-    if (saltadas.length || fallidas.length) await Confirm.show("Fotos encuadradas", msg, "Entendido");
-    else toast(msg);
-  };
-
   /* ---------- Eliminar ---------- */
   const eliminar = async (id) => {
     const p = productos.find(x => String(x.id) === String(id));
@@ -1189,14 +1093,6 @@ const Admin = (() => {
     initControlesTabla();
     initArrastre();
     document.getElementById("btn-add").addEventListener("click", () => abrirForm(null));
-    // Cualquier error que se escape se muestra en pantalla: en el teléfono
-    // no hay consola donde verlo.
-    document.getElementById("btn-encuadrar")?.addEventListener("click", () =>
-      encuadrarTodas().catch(e => {
-        const b = document.getElementById("btn-encuadrar");
-        b.disabled = false; b.textContent = "Encuadrar fotos";
-        Confirm.show("No se pudo encuadrar", String((e && e.message) || e), "Entendido");
-      }));
     document.getElementById("btn-add-cat").addEventListener("click", () => abrirFormCat(null));
     document.getElementById("btn-add-marca").addEventListener("click", () => abrirFormMarca(null));
     document.getElementById("btn-logout").addEventListener("click", logout);

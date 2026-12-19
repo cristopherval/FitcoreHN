@@ -9,6 +9,10 @@
    cuadrado blanco de LADO px, ocupando siempre la misma parte (OCUPA). Así
    todas las fotos quedan a la misma "distancia", vengan de donde vengan.
 
+   Se aplica solo al subir la foto principal de un producto en el panel. Las
+   fotos que ya estaban se encuadraron una vez, en diciembre de 2026, con un
+   botón que después se quitó (ver el historial de git si hace falta otra vez).
+
    Si el fondo no es liso (un banner, una foto con ambiente) la foto NO se
    toca: recortarla la estropearía. Lo mismo si el navegador no la puede
    leer (HEIC en Chrome, por ejemplo): se sube tal cual.
@@ -20,8 +24,8 @@ const Encuadre = (() => {
   const UMBRAL = 24;     // cuánto puede alejarse del blanco y seguir siendo fondo
   const CALIDAD = 0.88;  // JPEG
 
-  /* Las fotos ya encuadradas llevan este prefijo en el nombre del archivo:
-     así el botón del panel sabe cuáles ya pasaron y no las repite. */
+  /* Las fotos encuadradas llevan este prefijo en el nombre del archivo, para
+     distinguirlas en el bucket. */
   const PREFIJO = "encuadre-";
 
   const abrirImagen = (src) => new Promise((resolve, reject) => {
@@ -30,21 +34,6 @@ const Encuadre = (() => {
     img.onerror = () => reject(new Error("el navegador no pudo abrir la imagen"));
     img.src = src;
   });
-
-  /* Las fotos de la tienda se DESCARGAN con fetch y se abren desde una URL
-     local (blob:). Cargarlas directo con <img crossorigin> fallaba en
-     algunos navegadores (Safari sobre todo): si la miniatura de la tabla ya
-     había cargado esa foto, reusaban esa copia y prohibían leer sus píxeles. */
-  const cargarImagen = async (src) => {
-    if (/^blob:/.test(src)) return abrirImagen(src);
-    let r;
-    try { r = await fetch(src, { mode: "cors", cache: "no-store" }); }
-    catch (e) { throw new Error("no se pudo descargar la foto (" + e.message + ")"); }
-    if (!r.ok) throw new Error(`no se pudo descargar la foto (HTTP ${r.status})`);
-    const url = URL.createObjectURL(await r.blob());
-    try { return await abrirImagen(url); }
-    finally { setTimeout(() => URL.revokeObjectURL(url), 0); }
-  };
 
   /* iPhone limita la memoria total de lienzos: se vacían al terminar. */
   const soltar = (...lienzos) => lienzos.forEach(c => { c.width = 0; c.height = 0; });
@@ -129,10 +118,5 @@ const Encuadre = (() => {
     }
   };
 
-  /* Para una foto que ya está en la tienda (URL). null = no se toca. */
-  const desdeUrl = async (src) => desdeImagen(await cargarImagen(src));
-
-  const yaEncuadrada = (url) => String(url || "").includes(PREFIJO);
-
-  return { archivo, desdeUrl, yaEncuadrada, PREFIJO };
+  return { archivo };
 })();

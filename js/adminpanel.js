@@ -252,14 +252,14 @@ const Admin = (() => {
         if (id) {
           // El id (slug) es la clave que referencian los productos: NO se cambia.
           // La imagen solo se actualiza si se eligió una nueva (si no, se conserva).
-          const patch = { nombre, descripcion };
+          const patch = { nombre, descripcion, icono };
           if (imagen_url) patch.imagen_url = imagen_url;
           const { error } = await sb.from("categorias").update(patch).eq("id", id);
           if (error) throw error;
           toast("Categoría actualizada.");
         } else {
           const { error } = await sb.from("categorias").insert({
-            id: idUnico(nombre, categorias), nombre, descripcion,
+            id: idUnico(nombre, categorias), nombre, descripcion, icono,
             imagen_url: imagen_url || null, orden: categorias.length
           });
           if (error) throw error;

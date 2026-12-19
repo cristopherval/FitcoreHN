@@ -38,8 +38,10 @@ const Finanzas = (() => {
       case "hoy":        return [new Date(y, m, d), new Date(y, m, d + 1)];
       // La semana empieza el lunes: getDay() da 0 para domingo.
       case "semana": {
+        // El fin se cuenta desde el propio lunes: si el lunes cayó en el
+        // mes anterior, sumarle 7 a su día dentro del mes actual se pasaba.
         const lunes = new Date(y, m, d - ((hoy.getDay() + 6) % 7));
-        return [lunes, new Date(y, m, lunes.getDate() + 7)];
+        return [lunes, new Date(lunes.getFullYear(), lunes.getMonth(), lunes.getDate() + 7)];
       }
       case "mes":        return [new Date(y, m, 1), new Date(y, m + 1, 1)];
       case "mes-pasado": return [new Date(y, m - 1, 1), new Date(y, m, 1)];
@@ -203,9 +205,12 @@ const Finanzas = (() => {
 
     lista.forEach(v => {
       const f = new Date(v.creado_at);
+      // Día en hora LOCAL. toISOString() da la fecha UTC, y en Honduras
+      // (UTC-6) lo vendido después de las 6 p.m. caía en el día siguiente.
+      const dos = (n) => String(n).padStart(2, "0");
       const clave = porMes
-        ? `${f.getFullYear()}-${String(f.getMonth() + 1).padStart(2, "0")}`
-        : f.toISOString().slice(0, 10);
+        ? `${f.getFullYear()}-${dos(f.getMonth() + 1)}`
+        : `${f.getFullYear()}-${dos(f.getMonth() + 1)}-${dos(f.getDate())}`;
       const etiqueta = porMes
         ? f.toLocaleDateString("es-HN", { month: "long", year: "numeric" })
         : f.toLocaleDateString("es-HN", { weekday: "short", day: "2-digit", month: "short" });
@@ -574,6 +579,15 @@ const Finanzas = (() => {
       : "Entrega en persona";
 
     const fecha = new Date(document.getElementById("v-fecha").value);
+    const estado = document.getElementById("v-estado").value;
+
+    // Fecha de entrega: solo la lleva lo que está entregado. Si ya la tenía,
+    // se conserva la real; un pedido abierto o cancelado no tiene ninguna.
+    const entregadaAt = estado !== "entregada" ? null
+      : (editando && editando.estado === "entregada" && editando.entregada_at)
+        ? editando.entregada_at
+        : fecha.toISOString();
+
     const datos = {
       cliente_nombre: document.getElementById("v-nombre").value.trim(),
       cliente_telefono: document.getElementById("v-tel").value.trim(),
@@ -582,13 +596,13 @@ const Finanzas = (() => {
       zona_id: zonaId,
       zona_nombre: zonaNombre,
       subtotal: sub, envio, total,
-      estado: document.getElementById("v-estado").value,
+      estado,
       nota_admin: document.getElementById("v-nota").value.trim() || null,
       // El descuento ahora va en cada producto (pedido_items); el de la
       // venta entera queda en 0.
       descuento_costo: 0,
       creado_at: fecha.toISOString(),
-      entregada_at: fecha.toISOString()
+      entregada_at: entregadaAt
     };
     // Si se eligió un cliente del registro, la venta queda enlazada a su
     // ficha. Si no, el disparador de la base crea o encuentra la ficha por

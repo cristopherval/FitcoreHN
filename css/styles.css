@@ -110,7 +110,7 @@ h1, h2, h3, h4 { font-family: var(--ff-display); font-weight: 700; line-height: 
 
 .grid { display: grid; gap: 22px; }
 .grid--products { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
-/* Más vendidos: filas parejas (4 en escritorio · 2 en tablet · 1 en móvil) */
+/* Más vendidos: filas parejas (4 en escritorio · 2 en tablet y en móvil) */
 .grid--bestsellers { grid-template-columns: repeat(2, 1fr); }
 @media (min-width: 560px) { .grid--bestsellers { grid-template-columns: repeat(2, 1fr); } }
 @media (min-width: 980px) { .grid--bestsellers { grid-template-columns: repeat(4, 1fr); } }
@@ -1460,19 +1460,21 @@ img, video { max-width: 100%; }
 }
 
 @media (max-width: 559px) {
-  /* Mas vendidos: dos columnas con la tarjeta reducida a lo esencial. */
-  .grid--bestsellers { gap: 12px; }
-  .grid--bestsellers .card__media { padding: 10px; }
-  .grid--bestsellers .card__body { padding: 10px 11px 12px; }
-  .grid--bestsellers .card__cat { font-size: .62rem; letter-spacing: 1px; margin-bottom: 4px; }
-  .grid--bestsellers .card__title { font-size: .85rem; margin-bottom: 6px; }
-  .grid--bestsellers .card__desc { display: none; }
-  .grid--bestsellers .card__footer { flex-direction: column; align-items: stretch; gap: 8px; }
-  .grid--bestsellers .card__prices { flex-direction: row; align-items: baseline; gap: 6px; flex-wrap: wrap; }
-  .grid--bestsellers .card__price { font-size: 1.02rem; }
-  .grid--bestsellers .card__price--old { font-size: .72rem; }
-  .grid--bestsellers .card__footer .btn { width: 100%; justify-content: center; padding: 8px 10px; font-size: .74rem; }
-  .grid--bestsellers .card__badge { top: 8px; left: 8px; font-size: .66rem; padding: 3px 7px; }
+  /* Productos (mas vendidos y paginas de categoria): dos columnas con la
+     tarjeta reducida a lo esencial. A una columna cada tarjeta ocupaba la
+     pantalla entera y habia que desplazarse mucho para comparar. */
+  .grid--products { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .grid--products .card__media { padding: 10px; }
+  .grid--products .card__body { padding: 10px 11px 12px; }
+  .grid--products .card__cat { font-size: .62rem; letter-spacing: 1px; margin-bottom: 4px; }
+  .grid--products .card__title { font-size: .85rem; margin-bottom: 6px; }
+  .grid--products .card__desc { display: none; }
+  .grid--products .card__footer { flex-direction: column; align-items: stretch; gap: 8px; }
+  .grid--products .card__prices { flex-direction: row; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+  .grid--products .card__price { font-size: 1.02rem; }
+  .grid--products .card__price--old { font-size: .72rem; }
+  .grid--products .card__footer .btn { width: 100%; justify-content: center; padding: 8px 10px; font-size: .74rem; }
+  .grid--products .card__badge { top: 8px; left: 8px; font-size: .66rem; padding: 3px 7px; }
 }
 /* ============ 26. PANEL: MENU DE SECCIONES ============
    El panel mostraba las cinco tablas una debajo de otra y habia que

@@ -24,6 +24,7 @@ FitcoreHN/
 ├── proteinas.html
 ├── preentrenos.html
 ├── categoria.html          # Categoría genérica (categoria.html?cat=ID)
+├── categorias.html         # Todas las categorías con foto (no enlazada)
 ├── producto.html           # Ficha de producto (producto.html?p=SLUG)
 ├── talanga.html            # Páginas de ciudad (SEO local)
 ├── tegucigalpa.html
@@ -51,13 +52,19 @@ FitcoreHN/
     ├── pedido.js           # Página del pedido del cliente
     ├── producto.js         # Ficha de producto + galería
     ├── ui.js               # Render de portada y tarjetas
-    ├── categoria.js        # Render de categorías
+    ├── categoria.js        # Render de una categoría (con orden por precio/nombre)
+    ├── categorias.js       # Render de categorias.html
+    ├── catmenu.js          # Menú desplegable "Categorías"
+    ├── iconos.js           # Iconos SVG de las categorías (se eligen en el panel)
     ├── search.js           # Buscador
     ├── confirm.js          # Modal de confirmación
     ├── main.js             # Navegación, FAQ, acceso al panel
     ├── pet3d.js            # Mascota 3D (escritorio)
-    ├── adminpanel.js       # Panel: productos, categorías, marcas, galería
-    └── adminpedidos.js     # Panel: pedidos y zonas de envío
+    ├── admintabs.js        # Panel: pestañas de secciones
+    ├── adminpanel.js       # Panel: productos, categorías, marcas, galería, costos
+    ├── adminpedidos.js     # Panel: pedidos y zonas de envío
+    ├── adminfinanzas.js    # Panel: ventas, utilidades y formulario de pedido/venta
+    └── adminclientes.js    # Panel: fichas de clientes e historial
 ```
 
 ## 🛒 Cómo funciona una venta
@@ -90,12 +97,20 @@ Tres formas de llegar a `admin.html`:
 Login real con **Supabase Auth** (correo + contraseña, se administran en
 Supabase → Authentication → Users). No hay contraseñas en el código.
 
-Desde el panel, sin tocar código:
+Desde el panel, sin tocar código (cada sección es una pestaña; la activa
+queda en la URL, p. ej. `admin.html#finanzas`):
 - **Pedidos**: ver, contactar por WhatsApp, revisar el comprobante, marcar
-  entregada o cancelar.
-- **Productos**: alta, edición, borrado y **galería de varias imágenes**
-  (vistas, sabores, tabla nutricional), ordenables y con texto alternativo.
-- **Categorías** y **marcas**.
+  entregada o cancelar, editar un pedido y **registrar pedidos a mano**.
+- **Finanzas**: las ventas son los pedidos `entregada`, de la tienda o de
+  **mostrador** (cargadas a mano). Muestra vendido, costo, utilidad y su
+  desglose por día o por mes.
+- **Clientes**: una ficha por teléfono, creada sola con cada compra, con su
+  historial y notas. Lo gastado se suma de sus pedidos, no se guarda.
+- **Productos**: alta, edición, borrado, ocultar de la tienda, reordenar
+  arrastrando y **galería de varias imágenes** (vistas, sabores, tabla
+  nutricional). El **costo** y el **descuento del proveedor** se guardan en
+  una tabla privada (`productos_costos`), no en `productos`, que es pública.
+- **Categorías** (con icono elegible) y **marcas**.
 - **Envíos**: crear zonas y cambiar sus costos y condiciones.
 
 ## ⚙️ Configuración
@@ -121,6 +136,16 @@ porque uno contiene el token del bot de Telegram. Se ejecutan en el SQL Editor:
 | `pedidos.sql` | Zonas de envío, pedidos, líneas, bucket privado de comprobantes y las funciones públicas |
 | `notificaciones.sql` | Avisos por Telegram al entrar un pedido |
 | `productos-imagenes.sql` | Galería por producto y `slug` para URLs legibles |
+| `productos-visible.sql` | Columna `visible` para ocultar productos de la tienda |
+| `limite-pedidos.sql` | Límites anti-spam de `crear_pedido` (por teléfono, por hora y de la tienda) |
+| `clientes.sql` | Tabla `clientes` y el disparador que enlaza cada pedido a su ficha |
+| `finanzas.sql` | Columnas `origen` y `metodo_pago` para ventas de mostrador |
+| `costos.sql` | Costo por línea de pedido (`pedido_items.costo`) |
+| `descuento-proveedor.sql` / `descuento-producto.sql` | Descuento del proveedor, primero por venta y luego por producto |
+| `costos-privados.sql` | Tabla privada `productos_costos` y la lista `admins` que puede leerla |
+
+> Esta tabla se armó a partir de lo que el código espera de la base; si un
+> archivo hace algo más, anótalo aquí.
 
 Son **idempotentes**: se pueden correr las veces que haga falta.
 

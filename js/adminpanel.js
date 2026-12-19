@@ -1102,28 +1102,42 @@ const Admin = (() => {
     const saltadas = [], fallidas = [];
     let hechas = 0;
 
+    // Cada falla guarda en qué paso fue y por qué: sin eso, un "falló" a
+    // secas no dice si es la foto, el almacenamiento o la base.
+    const motivos = new Map();   // mensaje -> cuántas veces
+    let paso = "";
+
     for (const [i, p] of pendientes.entries()) {
       btn.textContent = `Encuadrando ${i + 1} de ${pendientes.length}…`;
       try {
+        paso = "leer la foto";
         const blob = await Encuadre.desdeUrl(p.imagen_url);
         if (!blob) { saltadas.push(p.nombre); continue; }
 
+        paso = "subir la foto nueva";
         const ruta = `${Date.now()}-${Encuadre.PREFIJO}${slugify(p.nombre) || "producto"}.jpg`;
         const up = await sb.storage.from(SUPABASE_BUCKET)
           .upload(ruta, blob, { cacheControl: "3600", upsert: false, contentType: "image/jpeg" });
         if (up.error) throw up.error;
         const nueva = sb.storage.from(SUPABASE_BUCKET).getPublicUrl(ruta).data.publicUrl;
 
-        const { error } = await sb.from("productos").update({ imagen_url: nueva }).eq("id", p.id);
+        paso = "guardar el producto";
+        // .select() devuelve la fila cambiada: si la base no deja editar,
+        // responde sin error pero sin filas, y eso también es una falla.
+        const { data: cambiado, error } = await sb.from("productos")
+          .update({ imagen_url: nueva }).eq("id", p.id).select("id");
         if (error) throw error;
+        if (!cambiado || !cambiado.length) throw new Error("la base no dejó cambiar el producto");
         // Si la foto vieja también estaba en su galería, se cambia ahí: si
         // no, la ficha mostraría la nueva y además la vieja como extra.
         await sb.from("producto_imagenes").update({ url: nueva })
           .eq("producto_id", p.id).eq("url", p.imagen_url);
         hechas++;
       } catch (e) {
-        console.error("No se pudo encuadrar", p.nombre, e);
+        console.error("No se pudo encuadrar", p.nombre, paso, e);
         fallidas.push(p.nombre);
+        const m = `al ${paso}: ${(e && e.message) || e}`;
+        motivos.set(m, (motivos.get(m) || 0) + 1);
       }
     }
 
@@ -1133,7 +1147,11 @@ const Admin = (() => {
 
     let msg = `${hechas} foto${hechas !== 1 ? "s" : ""} encuadrada${hechas !== 1 ? "s" : ""}.`;
     if (saltadas.length) msg += ` Sin tocar (fondo de color): ${saltadas.join(", ")}.`;
-    if (fallidas.length) msg += ` Fallaron: ${fallidas.join(", ")}.`;
+    if (fallidas.length) {
+      const porque = [...motivos].map(([m, n]) => `${n} ${m}`).join(" · ");
+      msg += ` Fallaron ${fallidas.length}: ${fallidas.slice(0, 5).join(", ")}` +
+        `${fallidas.length > 5 ? "…" : ""}. Motivo: ${porque}`;
+    }
     // Con varios nombres el aviso corto no alcanza a leerse: va en un modal.
     if (saltadas.length || fallidas.length) await Confirm.show("Fotos encuadradas", msg, "Entendido");
     else toast(msg);

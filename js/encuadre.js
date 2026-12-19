@@ -24,15 +24,30 @@ const Encuadre = (() => {
      así el botón del panel sabe cuáles ya pasaron y no las repite. */
   const PREFIJO = "encuadre-";
 
-  const cargarImagen = (src) => new Promise((resolve, reject) => {
+  const abrirImagen = (src) => new Promise((resolve, reject) => {
     const img = new Image();
-    // Las fotos del bucket vienen de otro dominio: sin esto el lienzo queda
-    // "contaminado" y no deja leer sus píxeles.
-    img.crossOrigin = "anonymous";
     img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error("No se pudo leer la imagen"));
+    img.onerror = () => reject(new Error("el navegador no pudo abrir la imagen"));
     img.src = src;
   });
+
+  /* Las fotos de la tienda se DESCARGAN con fetch y se abren desde una URL
+     local (blob:). Cargarlas directo con <img crossorigin> fallaba en
+     algunos navegadores (Safari sobre todo): si la miniatura de la tabla ya
+     había cargado esa foto, reusaban esa copia y prohibían leer sus píxeles. */
+  const cargarImagen = async (src) => {
+    if (/^blob:/.test(src)) return abrirImagen(src);
+    let r;
+    try { r = await fetch(src, { mode: "cors", cache: "no-store" }); }
+    catch (e) { throw new Error("no se pudo descargar la foto (" + e.message + ")"); }
+    if (!r.ok) throw new Error(`no se pudo descargar la foto (HTTP ${r.status})`);
+    const url = URL.createObjectURL(await r.blob());
+    try { return await abrirImagen(url); }
+    finally { setTimeout(() => URL.revokeObjectURL(url), 0); }
+  };
+
+  /* iPhone limita la memoria total de lienzos: se vacían al terminar. */
+  const soltar = (...lienzos) => lienzos.forEach(c => { c.width = 0; c.height = 0; });
 
   /* Dibuja la imagen sobre blanco (los PNG transparentes quedan con fondo
      blanco) y devuelve el lienzo con sus píxeles. */
@@ -76,8 +91,9 @@ const Encuadre = (() => {
     const W = img.naturalWidth, H = img.naturalHeight;
     if (!W || !H) return null;
     const { c, ctx } = sobreBlanco(img);
+    if (!ctx) throw new Error("el navegador no dio un lienzo (¿sin memoria?)");
     const caja = cajaProducto(ctx, W, H);
-    if (!caja) return null;
+    if (!caja) { soltar(c); return null; }
 
     const esc = (LADO * OCUPA) / Math.max(caja.w, caja.h);
     const nw = Math.round(caja.w * esc), nh = Math.round(caja.h * esc);
@@ -91,7 +107,10 @@ const Encuadre = (() => {
     o.drawImage(c, caja.x, caja.y, caja.w, caja.h,
       Math.round((LADO - nw) / 2), Math.round((LADO - nh) / 2), nw, nh);
 
-    return new Promise((resolve) => out.toBlob(resolve, "image/jpeg", CALIDAD));
+    const blob = await new Promise((resolve) => out.toBlob(resolve, "image/jpeg", CALIDAD));
+    soltar(c, out);
+    if (!blob) throw new Error("el navegador no pudo generar el JPEG");
+    return blob;
   };
 
   /* Para un archivo recién elegido en el panel. Devuelve un File listo para
@@ -99,7 +118,7 @@ const Encuadre = (() => {
   const archivo = async (file) => {
     const url = URL.createObjectURL(file);
     try {
-      const blob = await desdeImagen(await cargarImagen(url));
+      const blob = await desdeImagen(await abrirImagen(url));
       if (!blob) return file;
       const base = file.name.replace(/\.[^.]+$/, "");
       return new File([blob], `${PREFIJO}${base}.jpg`, { type: "image/jpeg" });

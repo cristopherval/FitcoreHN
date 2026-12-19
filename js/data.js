@@ -63,8 +63,11 @@ const PAGOS = {
   // Pon en false si quieres desactivar temporalmente la transferencia.
   transferenciaActiva: true,
 
-  // La pasarela de tarjeta todavía no está contratada. Cuando tengas la
-  // cuenta de comercio, esto pasa a true y aparece la opción en el checkout.
+  // Sin pasarela de tarjeta (dic-2026): casi nadie la pide y con márgenes de
+  // L100-200 la comisión (~4.5%) se come buena parte de la ganancia. Los
+  // casos puntuales se cobran con un link de pago enviado a mano por
+  // WhatsApp. Mientras sea false, la opción ni se muestra en el checkout;
+  // con true aparece y se habilita sola.
   tarjetaActiva: false,
 
   // Titular de TODAS las cuentas. En Honduras el banco pide el nombre Y el

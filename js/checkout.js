@@ -410,6 +410,7 @@ const Checkout = (() => {
       const op = document.querySelector('input[name="metodo"][value="tarjeta"]');
       if (op) {
         op.disabled = false;
+        op.closest(".co-pago").hidden = false;
         op.closest(".co-pago").classList.remove("is-disabled");
         document.getElementById("co-tarjeta-txt").textContent =
           "Paga en línea con Visa, Mastercard o American Express.";

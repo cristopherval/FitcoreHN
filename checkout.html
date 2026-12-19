@@ -21,7 +21,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Oswald:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/styles.css?v=107">
+  <link rel="stylesheet" href="css/styles.css?v=108">
   <link rel="icon" type="image/png" href="assets/favicon.png">
   <link rel="apple-touch-icon" href="assets/favicon.png">
 </head>
@@ -194,8 +194,11 @@
                 </span>
               </label>
 
-              <!-- Se habilita sola cuando pongas tarjetaActiva: true en data.js -->
-              <label class="co-pago is-disabled">
+              <!-- Oculta mientras no se acepte tarjeta: un "Próximamente" que
+                   dura meses se ve a medio terminar. Aparece y se habilita
+                   sola con tarjetaActiva: true en data.js. Los pocos que piden
+                   tarjeta se atienden con un link de pago enviado a mano. -->
+              <label class="co-pago is-disabled" hidden>
                 <input type="radio" name="metodo" value="tarjeta" disabled>
                 <span class="co-pago__body">
                   <strong>Tarjeta de crédito o débito</strong>
@@ -335,16 +338,16 @@
     </svg>
   </a>
 
-  <script src="assets/vendor/supabase.js?v=107"></script>
-  <script src="js/supabase-config.js?v=107"></script>
-  <script src="js/data.js?v=107"></script>
-  <script src="js/store.js?v=107"></script>
-  <script src="js/confirm.js?v=107"></script>
-  <script src="js/cart.js?v=107"></script>
-  <script src="js/iconos.js?v=107"></script>
-  <script src="js/ui.js?v=107"></script>
-  <script src="js/main.js?v=107"></script>
-  <script src="js/catmenu.js?v=107"></script>
-  <script src="js/checkout.js?v=107"></script>
+  <script src="assets/vendor/supabase.js?v=108"></script>
+  <script src="js/supabase-config.js?v=108"></script>
+  <script src="js/data.js?v=108"></script>
+  <script src="js/store.js?v=108"></script>
+  <script src="js/confirm.js?v=108"></script>
+  <script src="js/cart.js?v=108"></script>
+  <script src="js/iconos.js?v=108"></script>
+  <script src="js/ui.js?v=108"></script>
+  <script src="js/main.js?v=108"></script>
+  <script src="js/catmenu.js?v=108"></script>
+  <script src="js/checkout.js?v=108"></script>
 </body>
 </html>

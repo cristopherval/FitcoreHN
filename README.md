@@ -56,6 +56,7 @@ FitcoreHN/
     ├── categorias.js       # Render de categorias.html
     ├── catmenu.js          # Menú desplegable "Categorías"
     ├── iconos.js           # Iconos SVG de las categorías (se eligen en el panel)
+    ├── encuadre.js         # Iguala el margen de las fotos de producto (panel)
     ├── search.js           # Buscador
     ├── confirm.js          # Modal de confirmación
     ├── main.js             # Navegación, FAQ, acceso al panel

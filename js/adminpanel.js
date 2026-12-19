@@ -847,8 +847,11 @@ const Admin = (() => {
 
   const cerrarForm = () => modal().classList.remove("is-open");
 
-  /* Sube la foto al bucket y devuelve su URL pública. */
-  const subirFoto = async (file) => {
+  /* Sube la foto al bucket y devuelve su URL pública. Con `encuadrar`, antes
+     se le iguala el margen al de las demás (solo la foto principal del
+     producto: la galería y las categorías pueden ser fotos con ambiente). */
+  const subirFoto = async (file, encuadrar = false) => {
+    if (encuadrar && typeof Encuadre !== "undefined") file = await Encuadre.archivo(file);
     const limpio = file.name.toLowerCase().replace(/[^a-z0-9.]+/g, "-");
     const ruta = `${Date.now()}-${limpio}`;
     const { error } = await sb.storage.from(SUPABASE_BUCKET).upload(ruta, file, {
@@ -1033,7 +1036,7 @@ const Admin = (() => {
       btn.disabled = true; btn.textContent = "Guardando…";
       try {
         let imagen_url;
-        if (file) imagen_url = await subirFoto(file);
+        if (file) imagen_url = await subirFoto(file, true);
 
         // El costo y el descuento NO van en "productos" (es pública): se
         // guardan aparte en la tabla privada.
@@ -1067,6 +1070,75 @@ const Admin = (() => {
     });
   };
 
+  /* ---------- Encuadrar las fotos que ya están en la tienda ----------
+     Las fotos nuevas se encuadran solas al subirlas; esto pone al día las
+     que se subieron antes. Cada foto encuadrada es un archivo NUEVO: la
+     original sigue en la nube, solo deja de usarse. Antes de empezar se
+     descarga un respaldo con la foto que tenía cada producto. */
+  const descargarRespaldoFotos = () => {
+    const datos = productos.map(p => ({ id: p.id, nombre: p.nombre, imagen_url: p.imagen_url }));
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(datos, null, 2)], { type: "application/json" }));
+    a.download = `respaldo-fotos-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
+
+  const encuadrarTodas = async () => {
+    if (typeof Encuadre === "undefined") { toast("Falta cargar js/encuadre.js."); return; }
+    const pendientes = productos.filter(p => p.imagen_url && !Encuadre.yaEncuadrada(p.imagen_url));
+    if (!pendientes.length) { toast("Todas las fotos ya están encuadradas."); return; }
+
+    const ok = await Confirm.show("Encuadrar fotos",
+      `Se van a encuadrar ${pendientes.length} foto${pendientes.length !== 1 ? "s" : ""} para que todos los productos se vean del mismo tamaño. ` +
+      "Primero se descarga un archivo de respaldo con las fotos actuales. Las que tengan fondo de color (banners, promociones) no se tocan.",
+      "Encuadrar");
+    if (!ok) return;
+
+    descargarRespaldoFotos();
+
+    const btn = document.getElementById("btn-encuadrar");
+    btn.disabled = true;
+    const saltadas = [], fallidas = [];
+    let hechas = 0;
+
+    for (const [i, p] of pendientes.entries()) {
+      btn.textContent = `Encuadrando ${i + 1} de ${pendientes.length}…`;
+      try {
+        const blob = await Encuadre.desdeUrl(p.imagen_url);
+        if (!blob) { saltadas.push(p.nombre); continue; }
+
+        const ruta = `${Date.now()}-${Encuadre.PREFIJO}${slugify(p.nombre) || "producto"}.jpg`;
+        const up = await sb.storage.from(SUPABASE_BUCKET)
+          .upload(ruta, blob, { cacheControl: "3600", upsert: false, contentType: "image/jpeg" });
+        if (up.error) throw up.error;
+        const nueva = sb.storage.from(SUPABASE_BUCKET).getPublicUrl(ruta).data.publicUrl;
+
+        const { error } = await sb.from("productos").update({ imagen_url: nueva }).eq("id", p.id);
+        if (error) throw error;
+        // Si la foto vieja también estaba en su galería, se cambia ahí: si
+        // no, la ficha mostraría la nueva y además la vieja como extra.
+        await sb.from("producto_imagenes").update({ url: nueva })
+          .eq("producto_id", p.id).eq("url", p.imagen_url);
+        hechas++;
+      } catch (e) {
+        console.error("No se pudo encuadrar", p.nombre, e);
+        fallidas.push(p.nombre);
+      }
+    }
+
+    btn.disabled = false;
+    btn.textContent = "Encuadrar fotos";
+    await cargarDatos();
+
+    let msg = `${hechas} foto${hechas !== 1 ? "s" : ""} encuadrada${hechas !== 1 ? "s" : ""}.`;
+    if (saltadas.length) msg += ` Sin tocar (fondo de color): ${saltadas.join(", ")}.`;
+    if (fallidas.length) msg += ` Fallaron: ${fallidas.join(", ")}.`;
+    // Con varios nombres el aviso corto no alcanza a leerse: va en un modal.
+    if (saltadas.length || fallidas.length) await Confirm.show("Fotos encuadradas", msg, "Entendido");
+    else toast(msg);
+  };
+
   /* ---------- Eliminar ---------- */
   const eliminar = async (id) => {
     const p = productos.find(x => String(x.id) === String(id));
@@ -1090,6 +1162,7 @@ const Admin = (() => {
     initControlesTabla();
     initArrastre();
     document.getElementById("btn-add").addEventListener("click", () => abrirForm(null));
+    document.getElementById("btn-encuadrar")?.addEventListener("click", encuadrarTodas);
     document.getElementById("btn-add-cat").addEventListener("click", () => abrirFormCat(null));
     document.getElementById("btn-add-marca").addEventListener("click", () => abrirFormMarca(null));
     document.getElementById("btn-logout").addEventListener("click", logout);

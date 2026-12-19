@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Oswald:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/styles.css?v=102">
+  <link rel="stylesheet" href="css/styles.css?v=103">
   <link rel="icon" type="image/png" href="assets/favicon.png">
   <link rel="apple-touch-icon" href="assets/favicon.png">
 </head>
@@ -216,7 +216,12 @@
       <section class="admin-section" data-panel="productos" hidden>
         <div class="admin-section__head">
           <h2 class="admin-wrap__title">Productos</h2>
-          <button class="btn btn--accent btn--sm" id="btn-add">+ Agregar producto</button>
+          <div class="admin-section__acciones">
+            <!-- Iguala el margen de todas las fotos (ver js/encuadre.js). -->
+            <button class="btn btn--ghost btn--sm" id="btn-encuadrar"
+                    title="Deja todos los productos del mismo tamaño dentro de su foto">Encuadrar fotos</button>
+            <button class="btn btn--accent btn--sm" id="btn-add">+ Agregar producto</button>
+          </div>
         </div>
         <p class="muted admin-wrap__hint">
           Los cambios se guardan en la nube y <strong>se ven al instante</strong> en la tienda. No hace falta publicar nada.
@@ -509,7 +514,7 @@
         <div class="form__row form__row--full">
           <label for="f-foto">Foto del producto</label>
           <input id="f-foto" type="file" accept="image/*">
-          <small class="muted">Se sube a la nube automáticamente. Al editar, deja vacío para conservar la actual.</small>
+          <small class="muted">Se sube a la nube automáticamente y se encuadra sola, igual que las demás. Al editar, deja vacío para conservar la actual.</small>
           <img id="f-preview" class="admin-preview" alt="" hidden>
         </div>
 
@@ -750,15 +755,16 @@
     </div>
   </div>
 
-  <script src="assets/vendor/supabase.js?v=102"></script>
-  <script src="js/supabase-config.js?v=102"></script>
-  <script src="js/data.js?v=102"></script>
-  <script src="js/confirm.js?v=102"></script>
-  <script src="js/iconos.js?v=102"></script>
-  <script src="js/admintabs.js?v=102"></script>
-  <script src="js/adminpanel.js?v=102"></script>
-  <script src="js/adminpedidos.js?v=102"></script>
-  <script src="js/adminclientes.js?v=102"></script>
-  <script src="js/adminfinanzas.js?v=102"></script>
+  <script src="assets/vendor/supabase.js?v=103"></script>
+  <script src="js/supabase-config.js?v=103"></script>
+  <script src="js/data.js?v=103"></script>
+  <script src="js/confirm.js?v=103"></script>
+  <script src="js/iconos.js?v=103"></script>
+  <script src="js/admintabs.js?v=103"></script>
+  <script src="js/encuadre.js?v=103"></script>
+  <script src="js/adminpanel.js?v=103"></script>
+  <script src="js/adminpedidos.js?v=103"></script>
+  <script src="js/adminclientes.js?v=103"></script>
+  <script src="js/adminfinanzas.js?v=103"></script>
 </body>
 </html>
